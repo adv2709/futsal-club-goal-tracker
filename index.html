@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport"
+  content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+
+<title>FUTSAL</title>
+
+<!-- BLOCKY FONT -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+
+<style>
+
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
+body {
+  font-family: 'Bebas Neue', sans-serif;
+}
+
+.delete-btn {
+  touch-action: none;
+}
+
+
+- {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  background: #0d1117;
+  color: white;
+  text-align: center;
+  padding: 20px;
+  font-family: "Bebas Neue", sans-serif;
+}
+
+h1 {
+  font-size: 52px;
+  letter-spacing: 4px;
+  margin-bottom: 24px;
+}
+
+#players {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+/* PLAYER CARD */
+.player-card {
+  position: relative;
+  height: 72px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: #1a1f26;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+/* DELETE (HIDDEN) */
+.delete-btn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 90px;
+  height: 100%;
+  background: #c0392b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
+
+.player-card.delete-open .delete-btn {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+/* SLIDING CONTENT */
+.card-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  transition: transform 0.25s ease;
+}
+
+/* PLAYER BUTTON */
+.player-btn {
+  flex: 1;
+  height: 50px;
+  border-radius: 14px;
+  background: #1f6feb;
+  border: none;
+  color: white;
+  font-size: 24px;
+  text-align: left;
+  padding-left: 16px;
+}
+
+.player-btn:active {
+  background: #1a5fd0;
+}
+
+/* MINUS BUTTON */
+.minus-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: #e74c3c;
+  border: none;
+  color: white;
+  font-size: 28px;
+}
+
+.minus-btn:active {
+  background: #c0392b;
+}
+
+/* ADD PLAYER */
+#addPlayerBtn {
+  width: 100%;
+  max-width: 420px;
+  height: 58px;
+  margin-top: 20px;
+  font-size: 22px;
+  border-radius: 16px;
+  background: #2ecc71;
+  color: black;
+  border: none;
+}
+
+#addPlayerBtn:active {
+  background: #27ae60;
+}
+- {
+  font-family: 'Bebas Neue', sans-serif !important;
+}
+
+
+</style>
+</head>
+
+<body>
+<h1>FUTSAL CLUB</h1>
+<div id="players"></div>
+<button id="addPlayerBtn" onclick="addPlayer()">ADD PLAYER</button>
+
+<script type="module">
+//Import Firebase app and Realtime Database helpers
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.8.0/firebase-app.js";
+import {
+  getDatabase, ref, onValue, push, update, remove
+} from "https://www.gstatic.com/firebasejs/12.8.0/firebase-database.js";
+
+//Firebase project configuration (public client-side keys)
+const firebaseConfig = {
+  apiKey: "AIzaSyClYErOHEaHqe2vu3x4s5ohRgeTD_gMGj8",
+  authDomain: "futsal-app-5f66e.firebaseapp.com",
+  databaseURL: "https://futsal-app-5f66e-default-rtdb.firebaseio.com",
+  projectId: "futsal-app-5f66e",
+  storageBucket: "futsal-app-5f66e.firebasestorage.app",
+  messagingSenderId: "216859066965",
+  appId: "1:216859066965:web:91ef95d56c444cb8434adc"
+};
+
+// Initialize Firebase and reference the players node
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const playersRef = ref(db, "players");
+
+const playersDiv = document.getElementById("players");
+const MAX_DRAG = 90; // Max swipe distance (px) to reveal the delete button
+
+// Build single player card with goal controls and swipe to delete
+function renderPlayer(id, player) {
+  const card = document.createElement("div");
+  card.className = "player-card";
+
+// Hidden delete button revealed on swipe right
+  const deleteBtn = document.createElement("div");
+  deleteBtn.className = "delete-btn";
+  deleteBtn.textContent = "DELETE";
+  deleteBtn.addEventListener("touchstart", e => {
+    e.stopPropagation();
+    e.preventDefault();
+
+    if (confirm("Delete this player?")) {
+      remove(ref(db, `players/${id}`));
+    }
+  });
+
+  const content = document.createElement("div");
+  content.className = "card-content";
+
+//Main button displays name/goals and increments goal count on tap
+  const btn = document.createElement("button");
+  btn.className = "player-btn";
+  btn.textContent = `${player.name} -- ${player.goals}`;
+  btn.onclick = e => {
+    e.stopPropagation();
+    update(ref(db, `players/${id}`), { goals: player.goals + 1 });
+  };
+
+ //Minus buttonvdecrements goal count
+  const minus = document.createElement("button");
+  minus.className = "minus-btn";
+  minus.textContent = "−";
+  minus.onclick = e => {
+    e.stopPropagation();
+    update(ref(db, `players/${id}`), {
+      goals: Math.max(0, player.goals - 1)
+    });
+  };
+
+  content.append(btn, minus);
+  card.append(deleteBtn, content);
+  playersDiv.append(card);
+
+// Swipe gesture tracking for mobile touch devices
+  let startX = 0;
+  let currentX = 0;
+
+  card.addEventListener("touchstart", e => {
+    if (e.target.classList.contains("delete-btn")) return;
+
+    startX = e.touches[0].clientX;
+    content.style.transition = "none";
+  });
+
+  card.addEventListener("touchmove", e => {
+    currentX = e.touches[0].clientX - startX;
+    if (currentX > 0 && currentX <= MAX_DRAG) {
+      content.style.transform = `translateX(${currentX}px)`;
+    }
+  });
+
+  //Snap open if swiped past 70% of MAX_DRAG, otherwise snap closed
+  card.addEventListener("touchend", () => {
+    content.style.transition = "transform 0.25s ease";
+    if (currentX > MAX_DRAG * 0.7) {
+      content.style.transform = `translateX(${MAX_DRAG}px)`;
+      card.classList.add("delete-open");
+    } else {
+      content.style.transform = "translateX(0)";
+      card.classList.remove("delete-open");
+    }
+    currentX = 0;
+  });
+}
+
+//Listen for real-time database changes and re-render the player list
+function loadPlayers() {
+  onValue(playersRef, snapshot => {
+    playersDiv.innerHTML = "";
+    snapshot.forEach(child => {
+      renderPlayer(child.key, child.val());
+    });
+  });
+}
+
+//Prompt for a player name and add them
+function addPlayer() {
+  const name = prompt("Player name?");
+  if (!name) return;
+  push(playersRef, { name, goals: 0 });
+}
+
+//Expose addPlayer globally for the inline HTML onclick handler
+window.addPlayer = addPlayer;
+loadPlayers();
+</script>
+</body>
+</html>
